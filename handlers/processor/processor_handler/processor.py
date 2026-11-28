@@ -2,7 +2,7 @@ from io import BytesIO
 
 import boto3
 
-from common.keys import image_id_from_upload_key, processed_key, upload_key
+from common.keys import processed_key, upload_key
 
 from .image import convert_image_to_webp
 
@@ -17,7 +17,7 @@ def process_image(bucket: str, image_id: str):
 
     s3.put_object(
         Bucket=bucket,
-        Key=processed_key(image_id_from_upload_key(image_id)),
+        Key=processed_key(image_id),
         Body=resized_buffer,
         ContentType="image/webp",
     )
