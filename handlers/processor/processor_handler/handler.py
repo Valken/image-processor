@@ -37,12 +37,12 @@ metrics = Metrics()
 def record_handler(record: S3NotificationSqsRecord):
     key = record.body.detail.object.key
     try:
-        image_id_from_upload_key(key)
+        image_id = image_id_from_upload_key(key)
     except ValueError:
         logger.warning("Ignoring object with unexpected key", extra={"key": key})
         metrics.add_metric(name="IgnoredUploadKeys", unit=MetricUnit.Count, value=1)
         return
-    process_image(record.body.detail.bucket.name, record.body.detail.object.key)
+    process_image(record.body.detail.bucket.name, image_id)
 
 
 @logger.inject_lambda_context

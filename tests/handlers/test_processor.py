@@ -47,9 +47,9 @@ def test_every_failed_message_is_reported_when_whole_batch_fails(
 
 
 def test_invalid_keys_are_not_processed(processed_images, lambda_context):
-    image_id = upload_key(str(uuid.uuid4()))
+    image_id = str(uuid.uuid4())
     event = make_sqs_event(
-        make_s3_put_event(image_id),
+        make_s3_put_event(upload_key(image_id)),
         make_s3_put_event("fake/image.png"),
         make_s3_put_event("no_prefix.jpg"),
     )
