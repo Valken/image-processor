@@ -3,7 +3,7 @@ import uuid
 import pytest
 
 import processor_handler.handler as handler_module
-from libs.common.common.keys import upload_key
+from common.keys import upload_key
 from processor_handler.handler import handler
 
 from .builders import make_s3_put_event, make_sqs_event

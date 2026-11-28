@@ -1,4 +1,5 @@
-from aws_lambda_powertools import Logger, Tracer
+from aws_lambda_powertools import Logger, Metrics, Tracer
+from aws_lambda_powertools.metrics import MetricUnit
 from aws_lambda_powertools.utilities.batch import (
     BatchProcessor,
     EventType,
@@ -29,6 +30,7 @@ processor = BatchProcessor(
 )
 tracer = Tracer()
 logger = Logger()
+metrics = Metrics()
 
 
 @tracer.capture_method
@@ -38,12 +40,14 @@ def record_handler(record: S3NotificationSqsRecord):
         image_id_from_upload_key(key)
     except ValueError:
         logger.warning("Ignoring object with unexpected key", extra={"key": key})
+        metrics.add_metric(name="IgnoredUploadKeys", unit=MetricUnit.Count, value=1)
         return
     process_image(record.body.detail.bucket.name, record.body.detail.object.key)
 
 
 @logger.inject_lambda_context
 @tracer.capture_lambda_handler
+@metrics.log_metrics
 def handler(event, context: LambdaContext):
     return process_partial_response(
         event=event,

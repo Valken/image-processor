@@ -138,6 +138,7 @@ class UvPythonFunction(lambda_.Function):
             tracing=tracing,
             environment={
                 "POWERTOOLS_SERVICE_NAME": service_name,
+                "POWERTOOLS_METRICS_NAMESPACE": "ImageProcessor",
                 **(environment or {}),
             },
             code=lambda_.Code.from_asset(

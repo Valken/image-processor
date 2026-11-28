@@ -1,6 +1,7 @@
 import uuid
 
 UPLOAD_PREFIX = "uploads/"
+PROCESSED_PREFIX = "processed/"
 
 
 def image_id_from_upload_key(key: str) -> str:
@@ -16,8 +17,9 @@ def image_id_from_upload_key(key: str) -> str:
     return image_id
 
 
-def upload_key(id: str):
-    return f"{UPLOAD_PREFIX}{id}"
+def upload_key(image_id: str) -> str:
+    return f"{UPLOAD_PREFIX}{image_id}"
 
 
-# processed_key
+def processed_key(image_id: str) -> str:
+    return f"{PROCESSED_PREFIX}{image_id}"
