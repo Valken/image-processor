@@ -32,7 +32,12 @@ def make_image(size=(1200, 800), fmt="JPEG") -> bytes:
 
 def test_upload_is_resized_to_webp(s3):
     image_id = str(uuid.uuid4())
-    s3.put_object(Bucket=BUCKET, Key=upload_key(image_id), Body=make_image())
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=upload_key(image_id),
+        Body=make_image(),
+        ContentType="image/jpeg",
+    )
 
     process_image(BUCKET, image_id)
 
