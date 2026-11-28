@@ -18,7 +18,11 @@ class S3NotificationSqsRecord(SqsRecordModel):  # type: ignore[override]
     ]  # deserialize S3 put event data from JSON string
 
 
-processor = BatchProcessor(event_type=EventType.SQS, model=S3NotificationSqsRecord)
+processor = BatchProcessor(
+    event_type=EventType.SQS,
+    model=S3NotificationSqsRecord,
+    raise_on_entire_batch_failure=False,
+)
 tracer = Tracer()
 logger = Logger()
 
