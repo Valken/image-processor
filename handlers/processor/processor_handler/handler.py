@@ -11,6 +11,8 @@ from aws_lambda_powertools.utilities.parser.models import (
 from aws_lambda_powertools.utilities.parser.types import Json
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
+from common.keys import image_id_from_upload_key
+
 from .processor import process_image
 
 
@@ -31,6 +33,12 @@ logger = Logger()
 
 @tracer.capture_method
 def record_handler(record: S3NotificationSqsRecord):
+    key = record.body.detail.object.key
+    try:
+        image_id_from_upload_key(key)
+    except ValueError:
+        logger.warning("Ignoring object with unexpected key", extra={"key": key})
+        return
     process_image(record.body.detail.bucket.name, record.body.detail.object.key)
 
 

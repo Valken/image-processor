@@ -1,6 +1,8 @@
 import json
 import uuid
 
+from common.keys import upload_key
+
 # Pydantic expects a lot more fields than just passing in route event shapes, so specify everything
 # based off same events
 # https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html#example-standard-queue-message-event
@@ -8,8 +10,9 @@ import uuid
 
 
 def make_s3_put_event(
-    key: str = "uploads/12345", size: int = 215904, bucket: str = "my-bucket"
+    key: str | None = None, size: int = 215904, bucket: str = "my-bucket"
 ) -> dict:
+    key = key or upload_key(str(uuid.uuid4()))
     return {
         "version": "0",
         "id": str(uuid.uuid4()),
