@@ -11,6 +11,8 @@ from aws_lambda_powertools.utilities.parser.models import (
 from aws_lambda_powertools.utilities.parser.types import Json
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
+from .processor import process_image
+
 
 class S3NotificationSqsRecord(SqsRecordModel):  # type: ignore[override]
     body: Json[
@@ -29,7 +31,7 @@ logger = Logger()
 
 @tracer.capture_method
 def record_handler(record: S3NotificationSqsRecord):
-    logger.info(record.body.detail)
+    process_image(record.body.detail.bucket.name, record.body.detail.object.key)
 
 
 @logger.inject_lambda_context
