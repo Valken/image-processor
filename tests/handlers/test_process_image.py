@@ -3,6 +3,7 @@ import uuid
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 from moto import mock_aws
 from PIL import Image
 
@@ -49,3 +50,43 @@ def test_upload_is_resized_to_webp(s3):
     assert image.format == "WEBP"
     assert image.width == 400
     assert original["ContentType"] == "image/jpeg"
+
+
+# Another placeholder since I'm still deciding what to do on these ging of error
+# This one feels permanent, if the file's not there will it ever be there?
+def test_missing_upload_raises_error(s3):
+    image_id = str(uuid.uuid4())
+
+    with pytest.raises(ClientError) as exc:
+        process_image(BUCKET, image_id)
+    assert exc.value.response["Error"]["Code"] == "NoSuchKey"
+    assert exc.value.operation_name == "GetObject"
+
+
+# Two kinds of conversion failure, once process_image handles them:
+# - PermanentImageError (bad image): mark the status `failed` with a reason, return normally, don't retry.
+# - Anything else (e.g. OSError from a bug, MemoryError): propagate, so it's retried and ends in the DLQ.
+# Today every error propagates; this test covers the second case.
+def test_conversion_error_propagates(monkeypatch, s3):
+    def fake_convert_image_to_webp(_data):
+        raise OSError("simulated")
+
+    monkeypatch.setattr(
+        processor_module, "convert_image_to_webp", fake_convert_image_to_webp
+    )
+
+    image_id = str(uuid.uuid4())
+
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=upload_key(image_id),
+        Body=make_image(),
+        ContentType="image/jpeg",
+    )
+
+    with pytest.raises(OSError, match="simulated"):
+        process_image(BUCKET, image_id)
+
+    with pytest.raises(ClientError) as exc:
+        s3.head_object(Bucket=BUCKET, Key=processed_key(image_id))
+    assert exc.value.response["Error"]["Code"] == "404"
