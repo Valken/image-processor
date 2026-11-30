@@ -42,7 +42,15 @@ class ImageProcessorServiceStack(Stack):
             path="handlers/hello",
             handler="hello_handler.handler.handler",
             service_name="hello",
+            environment={
+                "IMAGE_BUCKET": image_bucket.bucket_name,
+                "IMAGE_RECORDS_TABLE": image_records_table.table_name,
+            },
         )
+        image_bucket.grant_put(api_function, "uploads/*")
+        image_records_table.grant_read_write_data(
+            api_function
+        )  # reduce permissions at some point
         api = apigateway.HttpApi(
             self,
             "ImageProcessorApi",
@@ -61,7 +69,6 @@ class ImageProcessorServiceStack(Stack):
             integration=lambda_integration,
             authorizer=authorizer,
         )
-
         processor_function = UvPythonFunction(
             self,
             "ProcessorFunction",

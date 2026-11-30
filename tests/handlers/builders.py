@@ -60,3 +60,23 @@ def make_sqs_event(*bodies: dict | str) -> dict:
             for i, body in enumerate(bodies, 1)
         ]
     }
+
+
+def make_http_api_event(method: str = "GET", path: str = "/") -> dict:
+    """A minimal API Gateway HTTP API (payload v2) event.
+
+    https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html
+    """
+    return {
+        "version": "2.0",
+        "routeKey": "ANY /{proxy+}",
+        "rawPath": path,
+        "rawQueryString": "",
+        "headers": {},
+        "requestContext": {
+            "http": {"method": method, "path": path},
+            "requestId": "request-id",
+            "stage": "$default",
+        },
+        "isBase64Encoded": False,
+    }
