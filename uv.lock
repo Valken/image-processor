@@ -465,6 +465,12 @@ wheels = [
 name = "hello-handler"
 version = "0.1.0"
 source = { editable = "handlers/hello" }
+dependencies = [
+    { name = "aws-lambda-powertools", extra = ["tracer"] },
+]
+
+[package.metadata]
+requires-dist = [{ name = "aws-lambda-powertools", extras = ["tracer"], specifier = ">=3.41.0" }]
 
 [[package]]
 name = "identify"
