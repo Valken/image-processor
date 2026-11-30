@@ -467,10 +467,16 @@ version = "0.1.0"
 source = { editable = "handlers/hello" }
 dependencies = [
     { name = "aws-lambda-powertools", extra = ["tracer"] },
+    { name = "boto3" },
+    { name = "common" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "aws-lambda-powertools", extras = ["tracer"], specifier = ">=3.41.0" }]
+requires-dist = [
+    { name = "aws-lambda-powertools", extras = ["tracer"], specifier = ">=3.41.0" },
+    { name = "boto3", specifier = ">=1.44.13" },
+    { name = "common", editable = "libs/common" },
+]
 
 [[package]]
 name = "identify"
