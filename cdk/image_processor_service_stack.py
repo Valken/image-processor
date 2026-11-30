@@ -1,6 +1,9 @@
 from typing import Any
 
 from aws_cdk import Duration, Stack
+from aws_cdk import aws_apigatewayv2 as apigateway
+from aws_cdk import aws_apigatewayv2_authorizers as authorizers
+from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk.aws_dynamodb import ITableV2
 from aws_cdk.aws_lambda_event_sources import SqsEventSource
 from aws_cdk.aws_s3 import IBucket
@@ -33,12 +36,30 @@ class ImageProcessorServiceStack(Stack):
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        UvPythonFunction(
+        api_function = UvPythonFunction(
             self,
             "HelloFunction",
             path="handlers/hello",
             handler="hello_handler.handler.handler",
             service_name="hello",
+        )
+        api = apigateway.HttpApi(
+            self,
+            "ImageProcessorApi",
+        )
+        lambda_integration = integrations.HttpLambdaIntegration(
+            "LambdaIntegration", handler=api_function
+        )
+        authorizer = authorizers.HttpJwtAuthorizer(
+            "Authorizer",
+            jwt_issuer="https://dev-u0e0fnn8z0pvxcrm.eu.auth0.com/",
+            jwt_audience=["https://image-processor"],
+        )
+        api.add_routes(
+            path="/{proxy+}",
+            methods=[apigateway.HttpMethod.ANY],
+            integration=lambda_integration,
+            authorizer=authorizer,
         )
 
         processor_function = UvPythonFunction(
