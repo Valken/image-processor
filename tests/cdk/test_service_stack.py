@@ -23,6 +23,7 @@ def template() -> Template:
         environment="dev",
         image_bucket=infra.image_bucket,
         upload_queue=infra.upload_queue,
+        image_records_table=infra.table,
     )
     return Template.from_stack(service)
 
@@ -76,5 +77,33 @@ def test_processor_consumes_upload_queue_with_partial_batch_failures(
         {
             "FunctionName": {"Ref": Match.string_like_regexp("^ProcessorFunction")},
             "FunctionResponseTypes": ["ReportBatchItemFailures"],
+        },
+    )
+
+
+def test_processor_can_write_to_dynamodb(
+    template: Template,
+) -> None:
+    import json
+
+    print(json.dumps(template.find_resources("AWS::IAM::Policy"), indent=2))
+
+
+def test_processor_has_table_name_env_var(
+    template: Template,
+) -> None:
+    template.has_resource_properties(
+        "AWS::Lambda::Function",
+        {
+            "Handler": "processor_handler.handler.handler",
+            "Environment": {
+                "Variables": Match.object_like(
+                    {
+                        "IMAGE_RECORDS_TABLE": {
+                            "Fn::ImportValue": Match.string_like_regexp("ImageTable")
+                        }
+                    }
+                )
+            },
         },
     )

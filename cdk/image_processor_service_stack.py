@@ -1,6 +1,7 @@
 from typing import Any
 
 from aws_cdk import Duration, Stack
+from aws_cdk.aws_dynamodb import ITableV2
 from aws_cdk.aws_lambda_event_sources import SqsEventSource
 from aws_cdk.aws_s3 import IBucket
 from aws_cdk.aws_sqs import IQueue
@@ -27,6 +28,7 @@ class ImageProcessorServiceStack(Stack):
         environment: str,
         image_bucket: IBucket,
         upload_queue: IQueue,
+        image_records_table: ITableV2,
         **kwargs: Any,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -46,10 +48,12 @@ class ImageProcessorServiceStack(Stack):
             handler="processor_handler.handler.handler",
             service_name="processor",
             memory_size=1769,  # one full vCPU
-            timeout=Duration.seconds(45),  # under the 50 s ceiling, with headroom
+            timeout=Duration.seconds(45),  # under the 50 s ceiling, with headroom,
+            environment={"IMAGE_RECORDS_TABLE": image_records_table.table_name},
         )
         processor_function.add_event_source(
             SqsEventSource(upload_queue, report_batch_item_failures=True)
         )
         image_bucket.grant_read(processor_function, "uploads/*")
         image_bucket.grant_write(processor_function, "processed/*")
+        image_records_table.grant_write_data(processor_function)
