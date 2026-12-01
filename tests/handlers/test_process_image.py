@@ -25,6 +25,12 @@ def s3(monkeypatch):
         yield client
 
 
+@pytest.fixture(autouse=True)
+def image_records(monkeypatch, store):
+    monkeypatch.setattr(processor_module, "image_records", store)
+    return store
+
+
 def make_image(size=(1200, 800), fmt="JPEG") -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", size, "red").save(buf, fmt)
@@ -80,8 +86,6 @@ def test_conversion_error_propagates(monkeypatch, s3, store):
     monkeypatch.setattr(
         processor_module, "convert_image_to_webp", fake_convert_image_to_webp
     )
-    monkeypatch.setattr(processor_module, "image_records", store)
-
     image_id = str(uuid.uuid4())
     store.create_record(image_id)
 

@@ -18,7 +18,7 @@ from common.store import ImageRecordStore
 def store():
     with mock_aws():
         client = boto3.client("dynamodb", region_name="eu-west-1")
-        table_name = os.environ["IMAGE_RECORDS_TABLE"]
+        table_name = "test-image-records"
         client.create_table(
             TableName=table_name,
             KeySchema=[{"AttributeName": "image_id", "KeyType": "HASH"}],
