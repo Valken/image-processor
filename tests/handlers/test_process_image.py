@@ -46,11 +46,15 @@ def test_upload_is_resized_to_webp(s3, store):
     output = s3.get_object(Bucket=BUCKET, Key=processed_key(image_id))
     image = Image.open(io.BytesIO(output["Body"].read()))
     original = s3.head_object(Bucket=BUCKET, Key=upload_key(image_id))
+    image_record = store.client.get_item(
+        TableName=store.table_name, Key={"image_id": {"S": image_id}}
+    )
 
     assert output["ContentType"] == "image/webp"
     assert image.format == "WEBP"
     assert image.width == 400
     assert original["ContentType"] == "image/jpeg"
+    assert image_record["Item"]["status"] == {"S": "complete"}
 
 
 # Another placeholder since I'm still deciding what to do on these ging of error
