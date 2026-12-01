@@ -1,3 +1,4 @@
+import os
 from io import BytesIO
 
 import boto3
@@ -9,7 +10,8 @@ from .image import convert_image_to_webp
 
 s3 = boto3.client("s3")
 dynamodb = boto3.client("dynamodb")
-image_records = ImageRecordStore(dynamodb)
+table_name = os.environ["IMAGE_RECORDS_TABLE"]
+image_records = ImageRecordStore(dynamodb, table_name)
 
 
 def process_image(bucket: str, image_id: str):

@@ -1,5 +1,3 @@
-import os
-
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 
 
@@ -14,13 +12,14 @@ def python_to_dynamo(python_object: dict) -> dict:
 
 
 class ImageRecordStore:
-    def __init__(self, client) -> None:
+    def __init__(self, client, table_name) -> None:
         self.client = client
+        self.table_name = table_name
 
     def create_record(self, image_id: str) -> None:
         record = {"image_id": image_id, "status": "pending"}
         self.client.put_item(
-            TableName=os.environ["IMAGE_RECORDS_TABLE"],
+            TableName=self.table_name,
             Item=python_to_dynamo(record),
             ConditionExpression="attribute_not_exists(image_id)",
         )
@@ -33,7 +32,7 @@ class ImageRecordStore:
 
     def _update_status(self, image_id: str, status: str) -> None:
         self.client.update_item(
-            TableName=os.environ["IMAGE_RECORDS_TABLE"],
+            TableName=self.table_name,
             Key=python_to_dynamo({"image_id": image_id}),
             UpdateExpression="SET #status = :status",
             ExpressionAttributeNames={"#status": "status"},
