@@ -5,25 +5,73 @@ updated once the code exists (see [Doc updates to make](#doc-updates-to-make)).
 
 ## `common`
 
-- `models.py`: `ImageRecord` model (including `reason`) and `Status` enum with
-  a rank (`pending` 0, `processing` 1, `complete` 2, `failed` 2).
+- `models.py`: `ImageRecord` model (including `reason`), the `Status` enum
+  (`pending`, `processing`, `complete`, `failed`) and `ALLOWED_FROM`.
+- `ALLOWED_FROM` is declared directly. It's the shape the condition needs:
+  for each target status, the statuses the record may currently have.
+
+  ```python
+  # For each status, the statuses a record may currently have to move to it.
+  # PENDING is missing on purpose: only create() sets it.
+  # COMPLETE and FAILED never appear as a source, so they're final.
+  ALLOWED_FROM: dict[Status, tuple[Status, ...]] = {
+      Status.PROCESSING: (Status.PENDING, Status.PROCESSING),
+      Status.COMPLETE: (Status.PENDING, Status.PROCESSING),
+      Status.FAILED: (Status.PENDING, Status.PROCESSING),
+  }
+  ```
+
+  - `processing → processing` must stay allowed. Without it, a retry after a
+    transient error gets `False` from `mark_processing`, skips, and the
+    message is deleted with the record stuck at `processing`.
+  - Tuples, so the order is fixed by how they're written (stable placeholder
+    numbering) and they can't be changed by accident.
+  - If the statuses grow and the rules diverge, switch to a forward
+    `ALLOWED_TRANSITIONS` map and compute `ALLOWED_FROM` from it.
 - `store.py`: `ImageRecordStore`, wrapping the DynamoDB table (passed in).
-  - `create(image_id, client_id)`: writes `pending` + `status_rank`,
-    `client_id`, TTL, `created_at`. Condition: `attribute_not_exists(image_id)`.
+  - `create(image_id, client_id)`: writes `pending`, `client_id`, TTL,
+    `created_at`. Condition: `attribute_not_exists(image_id)`.
   - `get(image_id) -> ImageRecord | None`: plain read, no ownership check.
   - `mark_processing(image_id)`, `mark_complete(image_id)`,
     `mark_failed(image_id, reason)`: thin wrappers over a private
     `_transition(image_id, status, **fields) -> bool`.
-  - `_transition`: the only `update_item` call. Sets `status`, `status_rank`,
-    `updated_at` and any extra fields. Condition:
-    `attribute_exists(image_id) AND (status_rank < :rank OR #status = :status)`.
-    - A repeated identical transition (e.g. retried `processing`) succeeds
-      and changes nothing.
-    - `complete` and `failed` share a rank but can't overwrite each other, so
-      a finished state is final. (Plain `status_rank <= :rank` would let a
-      duplicate delivery turn `complete` into `failed`.)
+  - `_transition`: the only `update_item` call. Sets `status`, `updated_at`
+    and any extra fields (e.g. `reason`). Condition:
+    `attribute_exists(image_id) AND #s IN (:from_0, :from_1, ...)`, built from
+    `ALLOWED_FROM[new_status]`.
+    - A target missing from `ALLOWED_FROM` (i.e. `pending`) raises
+      `ValueError`: that's a coding mistake, not a runtime condition.
+    - `attribute_exists(image_id)`, not `attribute_not_exists(#s)`: otherwise
+      `update_item` creates a record that doesn't exist.
     - A failed condition check returns `False`; the caller logs it and skips.
+      `False` covers both "already further along" (including a repeated
+      `complete`/`failed`) and "no record"; use `get` to tell them apart.
     - Any other DynamoDB error propagates (transient).
+
+  ```python
+  def _transition(self, image_id: str, new_status: Status, **fields) -> bool:
+      allowed_from = ALLOWED_FROM.get(new_status)
+      if not allowed_from:
+          raise ValueError(f"No valid transition to {new_status}")
+
+      from_values = {f":from_{i}": s.value for i, s in enumerate(allowed_from)}
+      try:
+          self.client.update_item(
+              TableName=self.table_name,
+              Key=python_to_dynamo({"image_id": image_id}),
+              UpdateExpression="SET #s = :new_status",  # plus updated_at, reason, ...
+              ConditionExpression=(
+                  f"attribute_exists(image_id) AND #s IN ({', '.join(from_values)})"
+              ),
+              ExpressionAttributeNames={"#s": "status"},
+              ExpressionAttributeValues=python_to_dynamo(
+                  {":new_status": new_status.value, **from_values}
+              ),
+          )
+      except self.client.exceptions.ConditionalCheckFailedException:
+          return False
+      return True
+  ```
 - Named `mark_*` methods rather than `mark(status)`: `failed` takes a reason
   the others don't, and there's no `mark_pending` for the processor to misuse.
 - `boto3` is a dependency of `common`.
@@ -88,7 +136,8 @@ Still to handle:
 | `image` | Generated images in `tests/handlers/processor/conftest.py` (parametrised formats/modes, small image, pixel bomb via monkeypatched `MAX_IMAGE_PIXELS`) | Output format, width, orientation; bad input → `PermanentError` |
 | `processor` | Moto S3 (or in-memory fake) + fake store | Both outputs at the right keys; `processing` → `complete`; idempotent on rerun |
 | `handler` | Sample EventBridge-in-SQS event, `processor` stubbed | Permanent → `failed` + deleted; transient → `batchItemFailures`; size limit |
-| `ImageRecordStore` | Moto DynamoDB, in `tests/common/` | Each transition; backwards → `False` and unchanged; repeat; `complete` → `failed` and `failed` → `complete` → `False`; missing record; `create` collision |
+| `ImageRecordStore` | Moto DynamoDB, in `tests/common/` | Every allowed transition; `processing → processing` → `True`; backwards → `False` and unchanged; `complete → failed` and `failed → complete` → `False`; transition on a missing record → `False` and no item created; `create` collision |
+| `ALLOWED_FROM` | none | `complete`/`failed` never appear as a source; `pending` is not a key |
 
 ### Moto for the store tests
 
@@ -144,13 +193,13 @@ def store():
 ## Doc updates to make
 
 - **Code Layout**: `libs/common` row → "the `ImageRecord` model, the `Status`
-  enum and its ordering, and `ImageRecordStore`"; dependencies "Pydantic,
-  boto3". Paragraph under the table: both Lambdas use `ImageRecordStore`;
+  enum and its allowed transitions (`ALLOWED_FROM`), and `ImageRecordStore`";
+  dependencies "Pydantic, boto3". Paragraph under the table: both Lambdas use `ImageRecordStore`;
   which Lambda may do what is enforced by IAM.
 - **New "Processor modules"** subsection with the table above.
-- **New "Upload Record"** section: the store's methods, conditions, ranking,
-  no-op on backwards moves, finished states are final, failure reason, missing
-  record, ownership check, IAM.
+- **New "Upload Record"** section: the store's methods, conditions, the
+  `ALLOWED_FROM` table, backwards moves return `False`, finished states are
+  final, failure reason, missing record, ownership check, IAM.
 - **Error Handling & Retry Strategy**: a DLQ'd message must end as `failed`
   (DLQ consumer + alarm), not stuck at `processing`.
 - **Persistence & State Transitions**: replace the "conditional writes,
