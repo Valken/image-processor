@@ -9,11 +9,18 @@ FROM public.ecr.aws/sam/build-python3.14
 COPY --from=uv /uv /uvx /opt/uv/bin/
 ENV PATH=/opt/uv/bin:$PATH
 
-ENV UV_COMPILE_BYTECODE=1 \
+ENV UV_CACHE_DIR=/uv-cache \
+    UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    UV_NO_CACHE=1 \
     UV_NO_PROGRESS=1 \
     UV_PYTHON_DOWNLOADS=never
+
+# Bundling mounts a named Docker volume here (see UV_CACHE_VOLUME in
+# uv_python_function.py) so downloaded wheels survive between bundles. Docker
+# seeds a new named volume from this directory, permissions included, and CDK
+# runs the container as the host user, not root, so the directory must be
+# world-writable or uv can't write to the cache.
+RUN mkdir -m 1777 /uv-cache
 
 # Make compiled bytecode deterministic (hash-based .pyc instead of mtime-based)
 # so repeated bundles of unchanged code produce identical asset hashes.

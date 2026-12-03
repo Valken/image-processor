@@ -54,6 +54,10 @@ uv export --frozen --no-dev --package hello-handler --no-editable --no-hashes \
   | uv pip install --no-deps --target <asset-output> -r -
 ```
 
+Downloaded wheels are cached in the `image-processor-uv-cache` Docker volume,
+so repeat bundles skip the downloads. Clear the cache with
+`docker volume rm image-processor-uv-cache`.
+
 Each function's asset hash is derived only from the root `pyproject.toml`,
 `uv.lock`, the members' `pyproject.toml` files, that handler's own source and
 the shared libraries under `libs/`, so changes to other handlers, CDK code,

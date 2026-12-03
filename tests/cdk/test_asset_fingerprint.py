@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from aws_cdk import FileSystem, IgnoreMode
 
-from uv_python_function import _asset_excludes
+from uv_python_function import UV_CACHE_VOLUME, _asset_excludes
 
 FILES = {
     "pyproject.toml": "[project]\nname = 'root'\n",
@@ -81,3 +81,9 @@ def test_unrelated_files_do_not_change_the_hash(workspace: Path, changed: str) -
     before = fingerprint(workspace)
     edit(workspace, changed)
     assert fingerprint(workspace) == before
+
+
+def test_uv_cache_is_a_named_volume_not_a_host_path() -> None:
+    # The bundling options are part of the asset hash, so a host path here
+    # would make the hash differ between machines.
+    assert "/" not in UV_CACHE_VOLUME.host_path

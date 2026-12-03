@@ -14,13 +14,31 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from aws_cdk import BundlingOptions, DockerImage, Duration, IgnoreMode, aws_logs
+from aws_cdk import (
+    BundlingOptions,
+    DockerImage,
+    DockerVolume,
+    Duration,
+    IgnoreMode,
+    aws_logs,
+)
 from aws_cdk import aws_lambda as lambda_
 from constructs import Construct
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BUNDLING_IMAGE_DIR = Path(__file__).resolve().parent / "bundling"
 DEFAULT_TIMEOUT = Duration.seconds(30)
+
+# uv's download cache, shared by every bundle on this machine so repeat bundles
+# reuse wheels instead of downloading them again. It must be a named volume,
+# not a bind mount of a host directory: CDK hashes the bundling options into
+# the asset hash, so a host path like /home/<user>/.cache would give each
+# machine a different hash and every deploy from another machine would
+# redeploy the functions. The cache only holds downloads; the bundle is the
+# same with or without it. Clear it with `docker volume rm image-processor-uv-cache`.
+UV_CACHE_VOLUME = DockerVolume(
+    host_path="image-processor-uv-cache", container_path="/uv-cache"
+)
 
 
 @cache
@@ -148,6 +166,7 @@ class UvPythonFunction(lambda_.Function):
                 bundling=BundlingOptions(
                     image=_bundling_image(),
                     command=_bundling_command(package),
+                    volumes=[UV_CACHE_VOLUME],
                 ),
             ),
             **kwargs,
