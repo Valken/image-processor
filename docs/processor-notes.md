@@ -5,12 +5,19 @@ updated once the code exists (see [Doc updates to make](#doc-updates-to-make)).
 
 ## `common`
 
-- `models.py`: `ImageRecord` model (including `reason`), the `Status` enum
-  (`pending`, `processing`, `complete`, `failed`) and `ALLOWED_FROM`.
-- `ALLOWED_FROM` is declared directly. It's the shape the condition needs:
-  for each target status, the statuses the record may currently have.
+- `models.py`: `ImageRecord` model (including `reason`) and the `Status`
+  `StrEnum` (`pending`, `processing`, `complete`, `failed`), with the values
+  written out rather than `auto()`, since they're stored and returned by the
+  API. Used by the record model, the API responses and the store.
+- `store.py`: `ALLOWED_FROM` and `ImageRecordStore`.
+- `ALLOWED_FROM` lives in `store.py`, next to `_transition`, its only reader.
+  Move it to `models.py` if something else needs it (e.g. the API showing
+  next statuses). Kept public so it's easy to read and test. Declared
+  directly, since it's the shape the condition needs: for each target status,
+  the statuses the record may currently have.
 
   ```python
+  # libs/common/common/store.py
   # For each status, the statuses a record may currently have to move to it.
   # PENDING is missing on purpose: only create() sets it.
   # COMPLETE and FAILED never appear as a source, so they're final.
@@ -27,8 +34,10 @@ updated once the code exists (see [Doc updates to make](#doc-updates-to-make)).
   - Tuples, so the order is fixed by how they're written (stable placeholder
     numbering) and they can't be changed by accident.
   - If the statuses grow and the rules diverge, switch to a forward
-    `ALLOWED_TRANSITIONS` map and compute `ALLOWED_FROM` from it.
-- `store.py`: `ImageRecordStore`, wrapping the DynamoDB table (passed in).
+    `ALLOWED_TRANSITIONS` map and compute `ALLOWED_FROM` from it (likely
+    once a GuardDuty scanning step makes `processing` reachable only from
+    `scanned`).
+- `ImageRecordStore`, wrapping the DynamoDB table (passed in).
   - `create(image_id, client_id)`: writes `pending`, `client_id`, TTL,
     `created_at`. Condition: `attribute_not_exists(image_id)`.
   - `get(image_id) -> ImageRecord | None`: plain read, no ownership check.
@@ -192,8 +201,9 @@ def store():
 
 ## Doc updates to make
 
-- **Code Layout**: `libs/common` row → "the `ImageRecord` model, the `Status`
-  enum and its allowed transitions (`ALLOWED_FROM`), and `ImageRecordStore`";
+- **Code Layout**: `libs/common` row → "the `ImageRecord` model and `Status`
+  enum (`models.py`), and `ImageRecordStore` with its allowed transitions
+  (`store.py`)";
   dependencies "Pydantic, boto3". Paragraph under the table: both Lambdas use `ImageRecordStore`;
   which Lambda may do what is enforced by IAM.
 - **New "Processor modules"** subsection with the table above.
