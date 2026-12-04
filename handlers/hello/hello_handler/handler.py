@@ -3,7 +3,11 @@ import uuid
 
 import boto3
 from aws_lambda_powertools import Logger, Tracer
-from aws_lambda_powertools.event_handler import APIGatewayHttpResolver
+from aws_lambda_powertools.event_handler import (
+    APIGatewayHttpResolver,
+    Response,
+    content_types,
+)
 from aws_lambda_powertools.event_handler.exceptions import NotFoundError
 from aws_lambda_powertools.logging import correlation_paths
 from aws_lambda_powertools.utilities.typing import LambdaContext
@@ -11,9 +15,11 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from common.keys import upload_key
 from common.store import ImageRecordStore
 
+from .models import StatusResponse, UploadResponse
+
 tracer = Tracer()
 logger = Logger()
-app = APIGatewayHttpResolver()
+app = APIGatewayHttpResolver(enable_validation=True)
 bucket_name = os.environ["IMAGE_BUCKET"]
 s3_client = boto3.client("s3")
 dynamodb_client = boto3.client("dynamodb")
@@ -29,24 +35,28 @@ def get_todos():
 
 @app.post("/upload")
 @tracer.capture_method
-def post_upload():
+def post_upload() -> Response[UploadResponse]:
     image_id = str(uuid.uuid4())
     image_record_store.create(image_id=image_id)
-    response = s3_client.generate_presigned_url(
+    upload_url = s3_client.generate_presigned_url(
         "put_object",
         Params={"Bucket": bucket_name, "Key": upload_key(image_id)},
         ExpiresIn=15 * 60,
     )
-    return {"image_id": image_id, "upload_url": response}, 201
+    return Response(
+        status_code=201,
+        content_type=content_types.APPLICATION_JSON,
+        body=UploadResponse(image_id=image_id, upload_url=upload_url),
+    )
 
 
 @app.get("/status/<image_id>")
 @tracer.capture_method
-def get_status(image_id):
+def get_status(image_id) -> StatusResponse:
     image_record = image_record_store.get(image_id)
     if image_record is None:
         raise NotFoundError(f"No image with id {image_id}")
-    return image_record
+    return StatusResponse.model_validate(image_record)
 
 
 @logger.inject_lambda_context(correlation_id_path=correlation_paths.API_GATEWAY_HTTP)

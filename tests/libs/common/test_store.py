@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from libs.common.common.models import Status
+from common.models import Status
 
 
 def test_image_store_creates_pending_record(store):

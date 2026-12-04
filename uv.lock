@@ -469,6 +469,7 @@ dependencies = [
     { name = "aws-lambda-powertools", extra = ["tracer"] },
     { name = "boto3" },
     { name = "common" },
+    { name = "pydantic" },
 ]
 
 [package.metadata]
@@ -476,6 +477,7 @@ requires-dist = [
     { name = "aws-lambda-powertools", extras = ["tracer"], specifier = ">=3.41.0" },
     { name = "boto3", specifier = ">=1.44.13" },
     { name = "common", editable = "libs/common" },
+    { name = "pydantic", specifier = ">=2.14.4" },
 ]
 
 [[package]]
