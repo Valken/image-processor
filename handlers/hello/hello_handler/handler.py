@@ -30,13 +30,20 @@ def get_todos():
 @tracer.capture_method
 def post_upload():
     image_id = str(uuid.uuid4())
-    image_record_store.create_record(image_id=image_id)
+    image_record_store.create(image_id=image_id)
     response = s3_client.generate_presigned_url(
         "put_object",
         Params={"Bucket": bucket_name, "Key": upload_key(image_id)},
         ExpiresIn=15 * 60,
     )
-    return response
+    return {"image_id": image_id, "upload_url": response}
+
+
+@app.get("/status/<image_id>")
+@tracer.capture_method
+def get_status(image_id):
+    image_record = image_record_store.get(image_id)
+    return image_record
 
 
 @logger.inject_lambda_context(correlation_id_path=correlation_paths.API_GATEWAY_HTTP)
