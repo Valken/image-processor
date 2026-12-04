@@ -1,5 +1,21 @@
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 
+from .models import Status
+
+# Allowed status changes:
+#   pending    -> processing, complete, failed
+#   processing -> processing (a retry), complete, failed
+#   complete, failed: final
+#
+# Stored inverted, because the DynamoDB condition needs it that way: for each
+# new status, the statuses the record may currently have.
+# PENDING is missing on purpose: only create() sets it.
+ALLOWED_FROM: dict[Status, tuple[Status, ...]] = {
+    Status.PROCESSING: (Status.PENDING, Status.PROCESSING),
+    Status.COMPLETE: (Status.PENDING, Status.PROCESSING),
+    Status.FAILED: (Status.PENDING, Status.PROCESSING),
+}
+
 
 def dynamo_to_python(dynamo_object: dict) -> dict:
     deserializer = TypeDeserializer()
@@ -16,7 +32,7 @@ class ImageRecordStore:
         self.client = client
         self.table_name = table_name
 
-    def create_record(self, image_id: str) -> None:
+    def create(self, image_id: str) -> None:
         record = {"image_id": image_id, "status": "pending"}
         self.client.put_item(
             TableName=self.table_name,
@@ -24,17 +40,36 @@ class ImageRecordStore:
             ConditionExpression="attribute_not_exists(image_id)",
         )
 
-    def mark_processing(self, image_id: str) -> None:
-        self._update_status(image_id, "processing")
-
-    def mark_complete(self, image_id: str) -> None:
-        self._update_status(image_id, "complete")
-
-    def _update_status(self, image_id: str, status: str) -> None:
-        self.client.update_item(
+    def get(self, image_id: str) -> dict:
+        response = self.client.get_item(
             TableName=self.table_name,
             Key=python_to_dynamo({"image_id": image_id}),
-            UpdateExpression="SET #status = :status",
-            ExpressionAttributeNames={"#status": "status"},
-            ExpressionAttributeValues=python_to_dynamo({":status": status}),
         )
+        return dynamo_to_python(response["Item"])
+
+    def mark_processing(self, image_id: str) -> bool:
+        return self._update_status(image_id, Status.PROCESSING)
+
+    def mark_complete(self, image_id: str) -> bool:
+        return self._update_status(image_id, Status.COMPLETE)
+
+    def _update_status(self, image_id: str, new_status: Status) -> bool:
+        allowed_from = ALLOWED_FROM.get(new_status)
+        if not allowed_from:
+            raise ValueError(f"No valid transition to {new_status}")
+
+        from_values = {f":from_{i}": s.value for i, s in enumerate(allowed_from)}
+        try:
+            self.client.update_item(
+                TableName=self.table_name,
+                Key=python_to_dynamo({"image_id": image_id}),
+                UpdateExpression="SET #status = :new_status",
+                ConditionExpression=f"attribute_exists(image_id) AND #status IN ({', '.join(from_values)})",
+                ExpressionAttributeNames={"#status": "status"},
+                ExpressionAttributeValues=python_to_dynamo(
+                    {":new_status": new_status.value, **from_values}
+                ),
+            )
+        except self.client.exceptions.ConditionalCheckFailedException:
+            return False
+        return True
