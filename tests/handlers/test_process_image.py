@@ -39,7 +39,7 @@ def make_image(size=(1200, 800), fmt="JPEG") -> bytes:
 
 def test_upload_is_resized_to_webp(s3, store):
     image_id = str(uuid.uuid4())
-    store.create_record(image_id)
+    store.create(image_id)
     s3.put_object(
         Bucket=BUCKET,
         Key=upload_key(image_id),
@@ -67,7 +67,7 @@ def test_upload_is_resized_to_webp(s3, store):
 # This one feels permanent, if the file's not there will it ever be there?
 def test_missing_upload_raises_error(s3, store):
     image_id = str(uuid.uuid4())
-    store.create_record(image_id)
+    store.create(image_id)
 
     with pytest.raises(ClientError) as exc:
         process_image(BUCKET, image_id)
@@ -87,7 +87,7 @@ def test_conversion_error_propagates(monkeypatch, s3, store):
         processor_module, "convert_image_to_webp", fake_convert_image_to_webp
     )
     image_id = str(uuid.uuid4())
-    store.create_record(image_id)
+    store.create(image_id)
 
     s3.put_object(
         Bucket=BUCKET,

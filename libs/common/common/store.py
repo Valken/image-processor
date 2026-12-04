@@ -40,12 +40,12 @@ class ImageRecordStore:
             ConditionExpression="attribute_not_exists(image_id)",
         )
 
-    def get(self, image_id: str) -> dict:
+    def get(self, image_id: str) -> dict | None:
         response = self.client.get_item(
             TableName=self.table_name,
             Key=python_to_dynamo({"image_id": image_id}),
         )
-        return dynamo_to_python(response["Item"])
+        return dynamo_to_python(response["Item"]) if "Item" in response else None
 
     def mark_processing(self, image_id: str) -> bool:
         return self._update_status(image_id, Status.PROCESSING)

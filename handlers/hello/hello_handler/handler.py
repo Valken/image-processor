@@ -4,6 +4,7 @@ import uuid
 import boto3
 from aws_lambda_powertools import Logger, Tracer
 from aws_lambda_powertools.event_handler import APIGatewayHttpResolver
+from aws_lambda_powertools.event_handler.exceptions import NotFoundError
 from aws_lambda_powertools.logging import correlation_paths
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
@@ -36,13 +37,15 @@ def post_upload():
         Params={"Bucket": bucket_name, "Key": upload_key(image_id)},
         ExpiresIn=15 * 60,
     )
-    return {"image_id": image_id, "upload_url": response}
+    return {"image_id": image_id, "upload_url": response}, 201
 
 
 @app.get("/status/<image_id>")
 @tracer.capture_method
 def get_status(image_id):
     image_record = image_record_store.get(image_id)
+    if image_record is None:
+        raise NotFoundError(f"No image with id {image_id}")
     return image_record
 
 
