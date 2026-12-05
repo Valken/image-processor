@@ -6,6 +6,7 @@ os.environ["AWS_DEFAULT_REGION"] = "eu-west-1"
 os.environ["POWERTOOLS_METRICS_NAMESPACE"] = "ImageProcessor"
 os.environ["IMAGE_BUCKET"] = "test-bucket"
 os.environ["IMAGE_RECORDS_TABLE"] = "test-table"
+os.environ["DISTRIBUTION_DOMAIN_NAME"] = "test.cloudfront.test"
 
 import boto3
 import pytest
@@ -18,7 +19,7 @@ from common.store import ImageRecordStore
 def store():
     with mock_aws():
         client = boto3.client("dynamodb", region_name="eu-west-1")
-        table_name = "test-image-records"
+        table_name = os.environ["IMAGE_RECORDS_TABLE"]
         client.create_table(
             TableName=table_name,
             KeySchema=[{"AttributeName": "image_id", "KeyType": "HASH"}],

@@ -24,6 +24,7 @@ def template() -> Template:
         image_bucket=infra.image_bucket,
         upload_queue=infra.upload_queue,
         image_records_table=infra.table,
+        distribution_domain_name=infra.distribution_domain_name,
     )
     return Template.from_stack(service)
 
