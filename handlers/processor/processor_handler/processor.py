@@ -2,12 +2,16 @@ import os
 from io import BytesIO
 
 import boto3
+from aws_lambda_powertools import Logger, Metrics
+from aws_lambda_powertools.metrics import MetricUnit
 
 from common.keys import processed_key, upload_key
 from common.store import ImageRecordStore
 
 from .image import convert_image_to_webp
 
+logger = Logger(child=True)
+metrics = Metrics()
 s3 = boto3.client("s3")
 dynamodb = boto3.client("dynamodb")
 table_name = os.environ["IMAGE_RECORDS_TABLE"]
@@ -15,7 +19,13 @@ image_records = ImageRecordStore(dynamodb, table_name)
 
 
 def process_image(bucket: str, image_id: str):
-    image_records.mark_processing(image_id)
+    claimed = image_records.mark_processing(image_id)
+    if not claimed:
+        logger.info(
+            "Image already final or unknown, skipping", extra={"image_id": image_id}
+        )
+        return
+
     s3_object = s3.get_object(Bucket=bucket, Key=upload_key(image_id))
     data: bytes = s3_object["Body"].read()
     stuff = BytesIO(data)
@@ -27,4 +37,7 @@ def process_image(bucket: str, image_id: str):
         Body=resized_buffer,
         ContentType="image/webp",
     )
-    image_records.mark_complete(image_id)
+    completed = image_records.mark_complete(image_id)
+    if not completed:
+        logger.warning("Status changed during processing; not marking complete")
+        metrics.add_metric(name="LostCompleteRace", unit=MetricUnit.Count, value=1)
