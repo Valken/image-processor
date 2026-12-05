@@ -1,3 +1,6 @@
+from collections.abc import Mapping
+from typing import Any
+
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 
 from .models import Status
@@ -53,22 +56,34 @@ class ImageRecordStore:
     def mark_complete(self, image_id: str) -> bool:
         return self._update_status(image_id, Status.COMPLETE)
 
-    def _update_status(self, image_id: str, new_status: Status) -> bool:
+    def mark_failed(self, image_id: str, reason: str) -> bool:
+        return self._update_status(image_id, Status.FAILED, {"failure_reason": reason})
+
+    def _update_status(
+        self, image_id: str, new_status: Status, extra: Mapping[str, Any] | None = None
+    ) -> bool:
         allowed_from = ALLOWED_FROM.get(new_status)
         if not allowed_from:
             raise ValueError(f"No valid transition to {new_status}")
+
+        extra = extra or {}
+        names = {"#status": "status"}
+        values = {":new_status": new_status.value}
+        set_clauses = ["#status = :new_status"]
+        for i, (attr, value) in enumerate(extra.items()):
+            names[f"#extra{i}"] = attr
+            values[f":extra{i}"] = value
+            set_clauses.append(f"#extra{i} = :extra{i}")
 
         from_values = {f":from_{i}": s.value for i, s in enumerate(allowed_from)}
         try:
             self.client.update_item(
                 TableName=self.table_name,
                 Key=python_to_dynamo({"image_id": image_id}),
-                UpdateExpression="SET #status = :new_status",
+                UpdateExpression="SET " + ", ".join(set_clauses),
                 ConditionExpression=f"attribute_exists(image_id) AND #status IN ({', '.join(from_values)})",
-                ExpressionAttributeNames={"#status": "status"},
-                ExpressionAttributeValues=python_to_dynamo(
-                    {":new_status": new_status.value, **from_values}
-                ),
+                ExpressionAttributeNames=names,
+                ExpressionAttributeValues=python_to_dynamo({**values, **from_values}),
             )
         except self.client.exceptions.ConditionalCheckFailedException:
             return False

@@ -29,7 +29,13 @@ def process_image(bucket: str, image_id: str):
     s3_object = s3.get_object(Bucket=bucket, Key=upload_key(image_id))
     data: bytes = s3_object["Body"].read()
     stuff = BytesIO(data)
-    resized_buffer = convert_image_to_webp(stuff)
+
+    try:
+        resized_buffer = convert_image_to_webp(stuff)
+    except Exception as e:
+        logger.exception("Image conversion failed", extra={"image_id": image_id})
+        image_records.mark_failed(image_id, reason=str(e))
+        return
 
     s3.put_object(
         Bucket=bucket,
