@@ -32,6 +32,7 @@ class ImageProcessorServiceStack(Stack):
         image_bucket: IBucket,
         upload_queue: IQueue,
         image_records_table: ITableV2,
+        distribution_domain_name: str,
         **kwargs: Any,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -45,6 +46,7 @@ class ImageProcessorServiceStack(Stack):
             environment={
                 "IMAGE_BUCKET": image_bucket.bucket_name,
                 "IMAGE_RECORDS_TABLE": image_records_table.table_name,
+                "DISTRIBUTION_DOMAIN_NAME": distribution_domain_name,
             },
         )
         image_bucket.grant_put(api_function, "uploads/*")

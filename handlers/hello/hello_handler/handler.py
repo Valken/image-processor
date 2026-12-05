@@ -13,9 +13,10 @@ from aws_lambda_powertools.logging import correlation_paths
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from common.keys import upload_key
+from common.models import Status
 from common.store import ImageRecordStore
 
-from .models import StatusResponse, UploadResponse
+from .models import StatusResponse, UploadRequest, UploadResponse
 
 tracer = Tracer()
 logger = Logger()
@@ -25,22 +26,21 @@ s3_client = boto3.client("s3")
 dynamodb_client = boto3.client("dynamodb")
 table_name = os.environ["IMAGE_RECORDS_TABLE"]
 image_record_store = ImageRecordStore(dynamodb_client, table_name)
-
-
-@app.get("/")
-@tracer.capture_method
-def get_todos():
-    return "Hello from image-processor"
+distribution_domain_name = os.environ["DISTRIBUTION_DOMAIN_NAME"]
 
 
 @app.post("/upload")
 @tracer.capture_method
-def post_upload() -> Response[UploadResponse]:
+def post_upload(upload_request: UploadRequest) -> Response[UploadResponse]:
     image_id = str(uuid.uuid4())
     image_record_store.create(image_id=image_id)
     upload_url = s3_client.generate_presigned_url(
         "put_object",
-        Params={"Bucket": bucket_name, "Key": upload_key(image_id)},
+        Params={
+            "Bucket": bucket_name,
+            "Key": upload_key(image_id),
+            "ContentType": upload_request.content_type,
+        },
         ExpiresIn=15 * 60,
     )
     return Response(
@@ -56,7 +56,12 @@ def get_status(image_id) -> StatusResponse:
     image_record = image_record_store.get(image_id)
     if image_record is None:
         raise NotFoundError(f"No image with id {image_id}")
-    return StatusResponse.model_validate(image_record)
+    response = StatusResponse.model_validate(image_record)
+    if response.status is Status.COMPLETE:
+        response.image_url = (
+            f"https://{distribution_domain_name}/{image_record['image_id']}"
+        )
+    return response
 
 
 @logger.inject_lambda_context(correlation_id_path=correlation_paths.API_GATEWAY_HTTP)

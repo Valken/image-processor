@@ -106,6 +106,7 @@ class ImageProcessorInfraStack(Stack):
                 viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
             ),
         )
+        self.distribution_domain_name = distribution.domain_name
 
         # The OAC helper above grants this distribution's principal s3:GetObject
         # on the whole bucket (CDK does not scope it to origin_path). Add an

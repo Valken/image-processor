@@ -33,6 +33,7 @@ service_stack = ImageProcessorServiceStack(
     image_bucket=infra_stack.image_bucket,
     upload_queue=infra_stack.upload_queue,
     image_records_table=infra_stack.table,
+    distribution_domain_name=infra_stack.distribution_domain_name,
     stack_name=f"image-processor-service-{environment}",
 )
 service_stack.add_stack_dependency(infra_stack)
