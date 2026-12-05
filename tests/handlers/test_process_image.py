@@ -9,7 +9,10 @@ from PIL import Image
 
 import processor_handler.processor as processor_module
 from common.keys import processed_key, upload_key
+from processor_handler.image import InvalidImageError
 from processor_handler.processor import process_image
+
+from .builders import make_image
 
 BUCKET = "test-image-bucket"
 
@@ -29,12 +32,6 @@ def s3(monkeypatch):
 def image_records(monkeypatch, store):
     monkeypatch.setattr(processor_module, "image_records", store)
     return store
-
-
-def make_image(size=(1200, 800), fmt="JPEG") -> bytes:
-    buf = io.BytesIO()
-    Image.new("RGB", size, "red").save(buf, fmt)
-    return buf.getvalue()
 
 
 def test_upload_is_resized_to_webp(s3, store):
@@ -63,6 +60,28 @@ def test_upload_is_resized_to_webp(s3, store):
     assert image_record["Item"]["status"] == {"S": "complete"}
 
 
+def test_corrupt_upload_is_marked_failed(s3, store):
+    image_id = str(uuid.uuid4())
+    store.create(image_id)
+    data = make_image()
+    s3.put_object(
+        Bucket=BUCKET,
+        Key=upload_key(image_id),
+        Body=data[: len(data) // 2],
+        ContentType="image/jpeg",
+    )
+
+    with pytest.raises(InvalidImageError):
+        process_image(BUCKET, image_id)
+
+    record = store.get(image_id)
+    assert record["status"] == "failed"
+    assert record["failure_reason"] == "unsupported or corrupted image"
+    assert "Contents" not in s3.list_objects_v2(
+        Bucket=BUCKET, Prefix=processed_key(image_id)
+    )
+
+
 # Another placeholder since I'm still deciding what to do on these ging of error
 # This one feels permanent, if the file's not there will it ever be there?
 def test_missing_upload_raises_error(s3, store):
@@ -75,10 +94,9 @@ def test_missing_upload_raises_error(s3, store):
     assert exc.value.operation_name == "GetObject"
 
 
-# Two kinds of conversion failure, once process_image handles them:
-# - PermanentImageError (bad image): mark the status `failed` with a reason, return normally, don't retry.
-# - Anything else (e.g. OSError from a bug, MemoryError): propagate, so it's retried and ends in the DLQ.
-# Today every error propagates; this test covers the second case.
+# Only InvalidImageError means "bad image" (marked failed, not retried; see
+# test_corrupt_upload_is_marked_failed). Anything else from conversion must
+# propagate so SQS retries it and it ends in the DLQ.
 def test_conversion_error_propagates(monkeypatch, s3, store):
     def fake_convert_image_to_webp(_data):
         raise OSError("simulated")

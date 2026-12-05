@@ -1,5 +1,8 @@
+import io
 import json
 import uuid
+
+from PIL import Image
 
 from common.keys import upload_key
 
@@ -80,3 +83,9 @@ def make_http_api_event(method: str = "GET", path: str = "/") -> dict:
         },
         "isBase64Encoded": False,
     }
+
+
+def make_image(size=(1200, 800), fmt="JPEG") -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", size, "red").save(buf, fmt)
+    return buf.getvalue()

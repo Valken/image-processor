@@ -14,6 +14,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from common.keys import image_id_from_upload_key
 
+from .image import InvalidImageError
 from .processor import process_image
 
 
@@ -45,6 +46,8 @@ def record_handler(record: S3NotificationSqsRecord):
 
     try:
         process_image(record.body.detail.bucket.name, image_id)
+    except InvalidImageError:
+        return
     except Exception:
         logger.exception("Failed to process image", extra={"image_id": image_id})
         raise

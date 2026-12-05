@@ -5,6 +5,7 @@ import pytest
 import processor_handler.handler as handler_module
 from common.keys import upload_key
 from processor_handler.handler import handler
+from processor_handler.image import InvalidImageError
 
 from .builders import make_s3_put_event, make_sqs_event
 
@@ -58,3 +59,13 @@ def test_invalid_keys_are_not_processed(processed_images, lambda_context):
     assert result == {
         "batchItemFailures": []
     }  # No failures because we want these messages out of the queue
+
+
+def test_invalid_images_are_not_retried(monkeypatch, lambda_context):
+    def fake_process_image(bucket: str, image_id: str):
+        raise InvalidImageError("unsupported or corrupted image")
+
+    monkeypatch.setattr(handler_module, "process_image", fake_process_image)
+
+    event = make_sqs_event(make_s3_put_event())
+    assert handler(event, lambda_context) == {"batchItemFailures": []}

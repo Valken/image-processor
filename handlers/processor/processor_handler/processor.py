@@ -8,7 +8,7 @@ from aws_lambda_powertools.metrics import MetricUnit
 from common.keys import processed_key, upload_key
 from common.store import ImageRecordStore
 
-from .image import convert_image_to_webp
+from .image import InvalidImageError, convert_image_to_webp
 
 logger = Logger(child=True)
 metrics = Metrics()
@@ -32,10 +32,10 @@ def process_image(bucket: str, image_id: str):
 
     try:
         resized_buffer = convert_image_to_webp(stuff)
-    except Exception as e:
+    except InvalidImageError as e:
         logger.exception("Image conversion failed", extra={"image_id": image_id})
         image_records.mark_failed(image_id, reason=str(e))
-        return
+        raise
 
     s3.put_object(
         Bucket=bucket,
