@@ -39,10 +39,10 @@ class ImageProcessorServiceStack(Stack):
 
         api_function = UvPythonFunction(
             self,
-            "HelloFunction",
-            path="handlers/hello",
-            handler="hello_handler.handler.handler",
-            service_name="hello",
+            "ApiFunction",
+            path="handlers/api",
+            handler="api_handler.handler.handler",
+            service_name="api",
             environment={
                 "IMAGE_BUCKET": image_bucket.bucket_name,
                 "IMAGE_RECORDS_TABLE": image_records_table.table_name,

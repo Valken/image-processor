@@ -1,6 +1,6 @@
 import json
 
-from hello_handler.handler import handler
+from api_handler.handler import handler
 
 from .builders import make_http_api_event
 

@@ -4,8 +4,8 @@ requires-python = ">=3.14"
 
 [manifest]
 members = [
+    "api-handler",
     "common",
-    "hello-handler",
     "image-processor",
     "processor-handler",
 ]
@@ -17,6 +17,25 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/5f/56/a8120250d128bed162cd73c76d45f6ef9991f3e068f62a8ee060afa3104a/annotated_types-0.8.0.tar.gz", hash = "sha256:13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7", size = 15893, upload-time = "2026-07-23T20:16:13.995Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl", hash = "sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0", size = 13427, upload-time = "2026-07-23T20:16:12.938Z" },
+]
+
+[[package]]
+name = "api-handler"
+version = "0.1.0"
+source = { editable = "handlers/api" }
+dependencies = [
+    { name = "aws-lambda-powertools", extra = ["tracer"] },
+    { name = "boto3" },
+    { name = "common" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aws-lambda-powertools", extras = ["tracer"], specifier = ">=3.41.0" },
+    { name = "boto3", specifier = ">=1.44.13" },
+    { name = "common", editable = "libs/common" },
+    { name = "pydantic", specifier = ">=2.14.4" },
 ]
 
 [[package]]
@@ -459,25 +478,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f6/57/3ba6e6cb097f85b855b00163d169f35365f44277df044dcf96d55b8f62a3/filelock-3.32.2.tar.gz", hash = "sha256:c33351e1f49cae33414acbc6d56784e6ecee82514ec90795da1161fc4836b5b8", size = 217172, upload-time = "2026-07-29T22:46:04.895Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c1/e8/72f8cef9fdfeffe06213fe8508039396ee48daa0e3259457ed766173bfd6/filelock-3.32.2-py3-none-any.whl", hash = "sha256:87dd94cf281e586d135fa51132b8e3d9a598b316e90377a288663c9321036c82", size = 98830, upload-time = "2026-07-29T22:46:03.52Z" },
-]
-
-[[package]]
-name = "hello-handler"
-version = "0.1.0"
-source = { editable = "handlers/hello" }
-dependencies = [
-    { name = "aws-lambda-powertools", extra = ["tracer"] },
-    { name = "boto3" },
-    { name = "common" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aws-lambda-powertools", extras = ["tracer"], specifier = ">=3.41.0" },
-    { name = "boto3", specifier = ">=1.44.13" },
-    { name = "common", editable = "libs/common" },
-    { name = "pydantic", specifier = ">=2.14.4" },
 ]
 
 [[package]]

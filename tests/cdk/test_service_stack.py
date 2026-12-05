@@ -29,18 +29,18 @@ def template() -> Template:
     return Template.from_stack(service)
 
 
-def test_hello_function_uses_uv_python_function_defaults(template: Template) -> None:
+def test_api_function_uses_uv_python_function_defaults(template: Template) -> None:
     template.has_resource_properties(
         "AWS::Lambda::Function",
         {
-            "Handler": "hello_handler.handler.handler",
+            "Handler": "api_handler.handler.handler",
             "Runtime": "python3.14",
             "Architectures": ["x86_64"],
             "MemorySize": 512,
             "Timeout": 30,
             "TracingConfig": {"Mode": "Active"},
             "LoggingConfig": Match.object_like({"LogFormat": "JSON"}),
-            "Environment": {"Variables": {"POWERTOOLS_SERVICE_NAME": "hello"}},
+            "Environment": {"Variables": {"POWERTOOLS_SERVICE_NAME": "api"}},
         },
     )
 

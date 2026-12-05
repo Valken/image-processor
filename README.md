@@ -33,13 +33,13 @@ with a flat-layout package and its own runtime dependencies. Tests live in the
 root `tests/` tree:
 
 ```
-handlers/hello/
-  pyproject.toml            # name = "hello-handler"
-  hello_handler/
+handlers/api/
+  pyproject.toml            # name = "api-handler"
+  api_handler/
     __init__.py
     handler.py
 tests/
-  handlers/test_hello.py
+  handlers/test_api.py
   cdk/test_infra_stack.py
 ```
 
@@ -50,7 +50,7 @@ member and only its locked runtime dependencies directly into the asset (no
 virtualenv):
 
 ```bash
-uv export --frozen --no-dev --package hello-handler --no-editable --no-hashes \
+uv export --frozen --no-dev --package api-handler --no-editable --no-hashes \
   | uv pip install --no-deps --target <asset-output> -r -
 ```
 
@@ -62,7 +62,7 @@ redeploys every handler. `tests/cdk/test_asset_fingerprint.py` checks this.
 
 #### Adding a handler
 
-1. Create `handlers/<name>/` with a `pyproject.toml` (copy `handlers/hello`'s)
+1. Create `handlers/<name>/` with a `pyproject.toml` (copy `handlers/api`'s)
    and a `<package>/` directory beside it, then add tests under
    `tests/handlers/`.
 2. Run `uv lock && uv sync --all-packages`.
@@ -93,10 +93,6 @@ uv adds `common` to the handler's dependencies with a
 `[tool.uv.sources] common = { workspace = true }` entry, so it's installed from
 the workspace, editable locally and as a normal package in the Lambda bundle.
 Tests for libraries go under `tests/libs/`.
-
-The deployed hello-world Lambda has no trigger yet. Connecting the image
-processor to the SQS queue is deferred until its processing behavior is
-implemented.
 
 ### Prerequisites
 
