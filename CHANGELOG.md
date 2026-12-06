@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/Valken/image-processor/compare/v0.2.3...v0.3.0) (2026-12-06)
+
+
+### Features
+
+* api dynamodb state storage ([#28](https://github.com/Valken/image-processor/issues/28)) ([b499769](https://github.com/Valken/image-processor/commit/b499769e0e35b94edba76fd6edb4791bf756a718))
+* process s3 put events from queue ([#26](https://github.com/Valken/image-processor/issues/26)) ([e74902a](https://github.com/Valken/image-processor/commit/e74902ab6f658dca53b63776f99582d5f43c8d07))
+
 ## [0.2.3](https://github.com/Valken/image-processor/compare/v0.2.2...v0.2.3) (2026-11-27)
 
 
