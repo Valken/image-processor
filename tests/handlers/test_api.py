@@ -52,3 +52,6 @@ def test_upload_url_is_sigv4_regional(lambda_context, store):
     parsed = urlparse(upload_url)
     assert parsed.hostname.endswith(".s3.eu-west-1.amazonaws.com")
     assert parse_qs(parsed.query)["X-Amz-Algorithm"] == ["AWS4-HMAC-SHA256"]
+    assert "if-none-match" in parse_qs(parsed.query)["X-Amz-SignedHeaders"][0].split(
+        ";"
+    )

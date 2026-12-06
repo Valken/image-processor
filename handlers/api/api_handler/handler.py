@@ -33,7 +33,7 @@ image_record_store = ImageRecordStore(dynamodb_client, table_name)
 distribution_domain_name = os.environ["DISTRIBUTION_DOMAIN_NAME"]
 
 
-def caller(event: APIGatewayProxyEventV2):
+def caller(event: APIGatewayProxyEventV2) -> str:
     claims = event.request_context.authorizer.jwt_claim
     issuer = claims["iss"]
     subject = claims["sub"]
@@ -68,9 +68,12 @@ def get_status(image_id) -> StatusResponse:
     image_record = image_record_store.get(image_id)
     if image_record is None:
         raise NotFoundError(f"No image with id {image_id}")
-    if image_record["owner"] != caller(app.current_event):
+    record_owner = image_record.get("owner")
+    current_caller = caller(app.current_event)
+    if record_owner != current_caller:
         logger.warning(
-            "Owner mismatch fetching status", extra={"owner": image_record["owner"]}
+            "Owner mismatch fetching status",
+            extra={"owner": record_owner, "caller": current_caller},
         )
         raise NotFoundError(f"No image with id {image_id}")
     response = StatusResponse.model_validate(image_record)

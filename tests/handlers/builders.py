@@ -2,6 +2,7 @@ import io
 import json
 import uuid
 
+from conftest import TEST_ISSUER, TEST_SUBJECT
 from PIL import Image
 
 from common.keys import upload_key
@@ -84,7 +85,7 @@ def make_http_api_event(
             "stage": "$default",
             "authorizer": {
                 "jwt": {
-                    "claims": {"iss": "https://issuer.test/", "sub": "test-client"},
+                    "claims": {"iss": TEST_ISSUER, "sub": TEST_SUBJECT},
                 }
             },
         },

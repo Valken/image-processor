@@ -15,7 +15,9 @@ os.environ["IMAGE_BUCKET"] = "test-bucket"
 os.environ["IMAGE_RECORDS_TABLE"] = "test-table"
 os.environ["DISTRIBUTION_DOMAIN_NAME"] = "test.cloudfront.test"
 
-TEST_OWNER = "https://issuer.test/|test-client"
+TEST_ISSUER = "https://issuer./"
+TEST_SUBJECT = "test-client"
+TEST_OWNER = f"{TEST_ISSUER}|{TEST_SUBJECT}"
 
 
 @pytest.fixture
