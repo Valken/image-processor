@@ -47,6 +47,7 @@ class ImageRecordStore:
         response = self.client.get_item(
             TableName=self.table_name,
             Key=python_to_dynamo({"image_id": image_id}),
+            ConsistentRead=True,  # Uploader could start polling for status right away and get a 404 otherwise
         )
         return dynamo_to_python(response["Item"]) if "Item" in response else None
 
