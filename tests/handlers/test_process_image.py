@@ -79,15 +79,15 @@ def test_corrupt_upload_is_marked_failed(s3, store, new_record):
     )
 
 
-# Another placeholder since I'm still deciding what to do on these ging of error
-# This one feels permanent, if the file's not there will it ever be there?
-def test_missing_upload_raises_error(s3, store, new_record):
+def test_missing_upload_is_marked_failed(s3, store, new_record):
     image_id = new_record()
 
-    with pytest.raises(ClientError) as exc:
+    with pytest.raises(InvalidImageError):
         process_image(BUCKET, image_id)
-    assert exc.value.response["Error"]["Code"] == "NoSuchKey"
-    assert exc.value.operation_name == "GetObject"
+
+    record = store.get(image_id)
+    assert record["status"] == "failed"
+    assert record["failure_reason"] == "image not found"
 
 
 # Only InvalidImageError means "bad image" (marked failed, not retried; see
