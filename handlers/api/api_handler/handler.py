@@ -68,8 +68,11 @@ def get_status(image_id) -> StatusResponse:
     image_record = image_record_store.get(image_id)
     if image_record is None:
         raise NotFoundError(f"No image with id {image_id}")
-    if image_record["owner"] is not caller(app.current_event):
-        raise NotFoundError(f"Owner of image with id {image_id}")
+    if image_record["owner"] != caller(app.current_event):
+        logger.warning(
+            "Owner mismatch fetching status", extra={"owner": image_record["owner"]}
+        )
+        raise NotFoundError(f"No image with id {image_id}")
     response = StatusResponse.model_validate(image_record)
     if response.status is Status.COMPLETE:
         response.image_url = (
