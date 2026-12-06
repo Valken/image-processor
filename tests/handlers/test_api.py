@@ -1,4 +1,5 @@
 import json
+from urllib.parse import parse_qs, urlparse
 
 from api_handler.handler import handler
 
@@ -32,3 +33,12 @@ def test_status_returns_image_url_when_complete(lambda_context, store):
     assert (
         json.loads(response["body"])["image_url"] == "https://test.cloudfront.test/abc"
     )
+
+
+def test_upload_url_is_sigv4_regional(lambda_context, store):
+    event = make_http_api_event("POST", "/upload", body={"content_type": "image/jpeg"})
+    upload_url = json.loads(handler(event, lambda_context)["body"])["upload_url"]
+
+    parsed = urlparse(upload_url)
+    assert parsed.hostname.endswith(".s3.eu-west-1.amazonaws.com")
+    assert parse_qs(parsed.query)["X-Amz-Algorithm"] == ["AWS4-HMAC-SHA256"]

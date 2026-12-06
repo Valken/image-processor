@@ -11,6 +11,7 @@ from aws_lambda_powertools.event_handler import (
 from aws_lambda_powertools.event_handler.exceptions import NotFoundError
 from aws_lambda_powertools.logging import correlation_paths
 from aws_lambda_powertools.utilities.typing import LambdaContext
+from botocore.config import Config
 
 from common.keys import upload_key
 from common.models import Status
@@ -22,7 +23,9 @@ tracer = Tracer()
 logger = Logger()
 app = APIGatewayHttpResolver(enable_validation=True)
 bucket_name = os.environ["IMAGE_BUCKET"]
-s3_client = boto3.client("s3")
+s3_client = boto3.client(
+    "s3", config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"})
+)
 dynamodb_client = boto3.client("dynamodb")
 table_name = os.environ["IMAGE_RECORDS_TABLE"]
 image_record_store = ImageRecordStore(dynamodb_client, table_name)
@@ -40,6 +43,7 @@ def post_upload(upload_request: UploadRequest) -> Response[UploadResponse]:
             "Bucket": bucket_name,
             "Key": upload_key(image_id),
             "ContentType": upload_request.content_type,
+            "IfNoneMatch": "*",
         },
         ExpiresIn=15 * 60,
     )

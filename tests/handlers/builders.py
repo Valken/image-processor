@@ -65,12 +65,14 @@ def make_sqs_event(*bodies: dict | str) -> dict:
     }
 
 
-def make_http_api_event(method: str = "GET", path: str = "/") -> dict:
+def make_http_api_event(
+    method: str = "GET", path: str = "/", body: dict | None = None
+) -> dict:
     """A minimal API Gateway HTTP API (payload v2) event.
 
     https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html
     """
-    return {
+    event = {
         "version": "2.0",
         "routeKey": "ANY /{proxy+}",
         "rawPath": path,
@@ -83,6 +85,9 @@ def make_http_api_event(method: str = "GET", path: str = "/") -> dict:
         },
         "isBase64Encoded": False,
     }
+    if body is not None:
+        event["body"] = json.dumps(body)
+    return event
 
 
 def make_image(size=(1200, 800), fmt="JPEG") -> bytes:

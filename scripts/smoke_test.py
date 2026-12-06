@@ -92,14 +92,22 @@ print(f"Created {image_id}")
 start = time.monotonic()
 try:
     # The Content-Type is signed into the URL, so it must match exactly.
+    put_headers = {"Content-Type": CONTENT_TYPE, "If-None-Match": "*"}
     status, body, _ = request(
         "PUT",
         upload["upload_url"],
         body=image,
-        headers={"Content-Type": CONTENT_TYPE},
+        headers=put_headers,
     )
     if status != 200:
         sys.exit(f"Presigned PUT returned {status}: {body.decode()}")
+
+    # Write-once: a second upload to the same key must be refused.
+    status, _, _ = request("PUT", upload["upload_url"], body=image, headers=put_headers)
+    if status != 412:
+        sys.exit(
+            f"Second PUT returned {status}, expected 412 (upload isn't write-once)"
+        )
 
     for _ in range(POLL_ATTEMPTS):
         status, body, _ = request("GET", f"{api_url}/status/{image_id}", headers=auth)
