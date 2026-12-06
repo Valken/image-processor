@@ -2,7 +2,7 @@ import io
 import json
 import uuid
 
-from conftest import TEST_ISSUER, TEST_SUBJECT
+from identities import TEST_ISSUER, TEST_SUBJECT
 from PIL import Image
 
 from common.keys import upload_key
