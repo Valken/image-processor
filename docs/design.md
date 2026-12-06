@@ -152,9 +152,15 @@ Response:
 }
 ```
 
-The client then uploads the raw file with `PUT <upload_url>`, sending a
-`Content-Type` header equal to the requested `content_type`. S3 returns
-`200 OK` on success.
+The client then uploads the raw file with `PUT <upload_url>`, sending two
+headers:
+
+- `Content-Type`, equal to the requested `content_type`
+- `If-None-Match: *`
+
+S3 returns `200 OK` on success, `412 Precondition Failed` if the image was
+already uploaded (see [Upload Constraints](#upload-constraints)), and `403` if
+either header is missing or different.
 
 `GET /status/{image_id}`
 
@@ -177,11 +183,22 @@ valid Cognito JWT, can request one, so the API's authorizer controls who can
 upload. Size is enforced after upload, in the processor, rather than by S3 at
 upload time.
 
-- **Signed into the URL:** the exact key `uploads/{image_id}` and the
-  `Content-Type`. S3 rejects a PUT with a different type (signature mismatch).
-  The type is still client-declared, so the processor checks the file's actual
-  format.
-- **Expiry:** short-lived (5–15 minutes).
+- **Signed into the URL:** the exact key `uploads/{image_id}`, the
+  `Content-Type` and `If-None-Match: *`. S3 rejects a PUT that leaves out
+  either header or changes it (signature mismatch). The type is still
+  client-declared, so the processor checks the file's actual format.
+- **Write-once:** `If-None-Match: *` is an S3 conditional write, so a second
+  PUT to the same key fails with `412` instead of replacing the original. The
+  URL stays valid until it expires, but it can only be used once. This keeps
+  `uploads/{image_id}` matching what the processor converted: a later upload
+  can't replace it after the record is `complete`.
+- **Signing:** the API's S3 client presigns with SigV4 on the regional
+  virtual-hosted endpoint (`<bucket>.s3.<region>.amazonaws.com`), set
+  explicitly with `signature_version="s3v4"` and `addressing_style="virtual"`.
+  boto3's presign defaults are SigV2 on the global endpoint, and SigV2 silently
+  leaves `If-None-Match` out of the signature. A test in
+  `tests/handlers/test_api.py` checks both.
+- **Expiry:** 15 minutes.
 - **Upload limit:** proposed **20 MB**, to confirm. A presigned PUT can't
   enforce it, so:
   - the API rejects requests whose declared `size` is over the limit;
@@ -195,7 +212,8 @@ upload time.
 - **Event routing:** presigned PUT uploads have event reason `PutObject`, which
   the EventBridge rule already matches.
 - **CORS:** if a browser performs the upload, the bucket needs a CORS rule
-  allowing `PUT` from that application's origin.
+  allowing `PUT` from that application's origin, with the `Content-Type` and
+  `If-None-Match` request headers.
 - **IAM:** the API Lambda signs the URL with its own credentials, so its role
   needs `s3:PutObject` on `uploads/*` only.
 
@@ -262,6 +280,13 @@ failed. So the processor splits errors in two:
   tolerate duplicates. Outputs go to deterministic keys
   (`processed/{guid}/...`), so reprocessing overwrites them, and status updates
   must not move a record backwards (e.g. `complete` → `processing`).
+- **Concurrent duplicates:** two deliveries of the same upload can both claim
+  the record (`processing` → `processing` is allowed, so a retry after a crash
+  isn't stuck) and both write `processed/{guid}`. That's harmless: uploads are
+  write-once, so both convert the same bytes; each S3 PUT replaces the whole
+  object, so readers never see a partial one; and only the first
+  `mark_complete` succeeds. The other logs a warning and counts
+  `LostCompleteRace`.
 
 ## Persistence & State Transitions
 
