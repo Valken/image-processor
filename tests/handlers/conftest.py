@@ -1,12 +1,6 @@
-import os
 from dataclasses import dataclass
 
 import pytest
-
-os.environ["AWS_ACCESS_KEY_ID"] = "testing"
-os.environ["AWS_SECRET_ACCESS_KEY"] = "testing"
-os.environ["AWS_DEFAULT_REGION"] = "eu-west-1"
-os.environ["POWERTOOLS_METRICS_NAMESPACE"] = "ImageProcessor"
 
 
 @dataclass

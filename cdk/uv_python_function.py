@@ -85,9 +85,9 @@ class UvPythonFunction(lambda_.Function):
     """A Python Lambda built from a uv workspace member.
 
     :param path: the member's directory relative to the project root,
-        e.g. ``"handlers/hello"``. The package name is read from its
+        e.g. ``"handlers/api"``. The package name is read from its
         ``pyproject.toml``.
-    :param handler: the Lambda handler, e.g. ``"hello_handler.handler.handler"``.
+    :param handler: the Lambda handler, e.g. ``"api_handler.handler.handler"``.
     :param service_name: value for ``POWERTOOLS_SERVICE_NAME``, which tags
         Powertools logs, metrics and traces.
     :param timeout: function timeout. Defaults to 30 seconds.

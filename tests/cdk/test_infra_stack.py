@@ -17,6 +17,7 @@ STATEFUL_LOGICAL_IDS = {
         "ImageProcessingDeadLetterQueueDDCADF8E",
     },
     "AWS::CloudFront::Distribution": {"ImageDistribution0E4DF19E"},
+    "AWS::DynamoDB::GlobalTable": {"ImageTableF6499A4E"},
 }
 
 
@@ -45,14 +46,22 @@ def test_stateful_logical_ids_are_stable(environment: str, resource_type: str) -
 
 
 def test_prod_retains_stateful_resources(prod: Template) -> None:
-    for resource_type in ("AWS::S3::Bucket", "AWS::SQS::Queue"):
+    for resource_type in (
+        "AWS::S3::Bucket",
+        "AWS::SQS::Queue",
+        "AWS::DynamoDB::GlobalTable",
+    ):
         for resource in prod.find_resources(resource_type).values():
             assert resource["DeletionPolicy"] == "Retain"
             assert resource["UpdateReplacePolicy"] == "Retain"
 
 
 def test_dev_deletes_stateful_resources(dev: Template) -> None:
-    for resource_type in ("AWS::S3::Bucket", "AWS::SQS::Queue"):
+    for resource_type in (
+        "AWS::S3::Bucket",
+        "AWS::SQS::Queue",
+        "AWS::DynamoDB::GlobalTable",
+    ):
         for resource in dev.find_resources(resource_type).values():
             assert resource["DeletionPolicy"] == "Delete"
 

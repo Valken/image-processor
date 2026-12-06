@@ -3,6 +3,7 @@ from typing import Any
 from aws_cdk import Duration, RemovalPolicy, Stack
 from aws_cdk import aws_cloudfront as cloudfront
 from aws_cdk import aws_cloudfront_origins as origins
+from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_events as events
 from aws_cdk import aws_events_targets as targets
 from aws_cdk import aws_iam as iam
@@ -105,6 +106,7 @@ class ImageProcessorInfraStack(Stack):
                 viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
             ),
         )
+        self.distribution_domain_name = distribution.domain_name
 
         # The OAC helper above grants this distribution's principal s3:GetObject
         # on the whole bucket (CDK does not scope it to origin_path). Add an
@@ -121,3 +123,16 @@ class ImageProcessorInfraStack(Stack):
                 },
             )
         )
+
+        table = dynamodb.TableV2(
+            self,
+            "ImageTable",
+            partition_key=dynamodb.Attribute(
+                name="image_id", type=dynamodb.AttributeType.STRING
+            ),
+            billing=dynamodb.Billing.on_demand(),
+            removal_policy=(
+                RemovalPolicy.DESTROY if is_development else RemovalPolicy.RETAIN
+            ),
+        )
+        self.table = table

@@ -1,5 +1,9 @@
+import io
 import json
 import uuid
+
+from identities import TEST_ISSUER, TEST_SUBJECT
+from PIL import Image
 
 from common.keys import upload_key
 
@@ -60,3 +64,39 @@ def make_sqs_event(*bodies: dict | str) -> dict:
             for i, body in enumerate(bodies, 1)
         ]
     }
+
+
+def make_http_api_event(
+    method: str = "GET", path: str = "/", body: dict | None = None
+) -> dict:
+    """A minimal API Gateway HTTP API (payload v2) event.
+
+    https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html
+    """
+    event = {
+        "version": "2.0",
+        "routeKey": "ANY /{proxy+}",
+        "rawPath": path,
+        "rawQueryString": "",
+        "headers": {},
+        "requestContext": {
+            "http": {"method": method, "path": path},
+            "requestId": "request-id",
+            "stage": "$default",
+            "authorizer": {
+                "jwt": {
+                    "claims": {"iss": TEST_ISSUER, "sub": TEST_SUBJECT},
+                }
+            },
+        },
+        "isBase64Encoded": False,
+    }
+    if body is not None:
+        event["body"] = json.dumps(body)
+    return event
+
+
+def make_image(size=(1200, 800), fmt="JPEG") -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", size, "red").save(buf, fmt)
+    return buf.getvalue()
