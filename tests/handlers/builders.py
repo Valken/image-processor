@@ -82,6 +82,11 @@ def make_http_api_event(
             "http": {"method": method, "path": path},
             "requestId": "request-id",
             "stage": "$default",
+            "authorizer": {
+                "jwt": {
+                    "claims": {"iss": "https://issuer.test/", "sub": "test-client"},
+                }
+            },
         },
         "isBase64Encoded": False,
     }

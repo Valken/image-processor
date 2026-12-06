@@ -5,9 +5,8 @@ import pytest
 from common.models import Status
 
 
-def test_image_store_creates_pending_record(store):
-    image_id = str(uuid.uuid4())
-    store.create(image_id)
+def test_image_store_creates_pending_record(store, new_record):
+    image_id = new_record()
 
     item = store.client.get_item(
         TableName=store.table_name, Key={"image_id": {"S": image_id}}
@@ -18,15 +17,14 @@ def test_image_store_creates_pending_record(store):
 
 def test_image_store_duplicate_record_raises_exception(store):
     image_id = str(uuid.uuid4())
-    store.create(image_id)
+    store.create(image_id, "test")
 
     with pytest.raises(store.client.exceptions.ConditionalCheckFailedException):
-        store.create(image_id)
+        store.create(image_id, "test")
 
 
-def test_image_store_marks_processing_status(store):
-    image_id = str(uuid.uuid4())
-    store.create(image_id)
+def test_image_store_marks_processing_status(store, new_record):
+    image_id = new_record()
 
     store.mark_processing(image_id)
 
@@ -36,9 +34,8 @@ def test_image_store_marks_processing_status(store):
     assert item["Item"]["status"] == {"S": "processing"}
 
 
-def test_image_store_marks_failed_status(store):
-    image_id = str(uuid.uuid4())
-    store.create(image_id)
+def test_image_store_marks_failed_status(store, new_record):
+    image_id = new_record()
 
     store.mark_failed(image_id, "test failure")
 

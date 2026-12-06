@@ -11,9 +11,9 @@ def test_unknown_route_returns_404(lambda_context) -> None:
     assert response["statusCode"] == 404
 
 
-def test_status_returns_pending_record(lambda_context, store):
-    store.create("abc")
-    event = make_http_api_event("GET", "/status/abc")
+def test_status_returns_pending_record(lambda_context, new_record):
+    image_id = new_record()
+    event = make_http_api_event("GET", f"/status/{image_id}")
 
     response = handler(event, lambda_context)
 
@@ -21,17 +21,27 @@ def test_status_returns_pending_record(lambda_context, store):
     assert json.loads(response["body"])["status"] == "pending"
 
 
-def test_status_returns_image_url_when_complete(lambda_context, store):
-    store.create("abc")
-    store.mark_complete("abc")
-    event = make_http_api_event("GET", "/status/abc")
+def test_status_returns_not_found_if_different_owner(lambda_context, new_record):
+    image_id = new_record(owner="nobody")
+    event = make_http_api_event("GET", f"/status/{image_id}")
+
+    response = handler(event, lambda_context)
+
+    assert response["statusCode"] == 404
+
+
+def test_status_returns_image_url_when_complete(lambda_context, store, new_record):
+    image_id = new_record()
+    store.mark_complete(image_id)
+    event = make_http_api_event("GET", f"/status/{image_id}")
 
     response = handler(event, lambda_context)
 
     assert response["statusCode"] == 200
     assert json.loads(response["body"])["status"] == "complete"
     assert (
-        json.loads(response["body"])["image_url"] == "https://test.cloudfront.test/abc"
+        json.loads(response["body"])["image_url"]
+        == f"https://test.cloudfront.test/{image_id}"
     )
 
 

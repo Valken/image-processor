@@ -35,8 +35,8 @@ class ImageRecordStore:
         self.client = client
         self.table_name = table_name
 
-    def create(self, image_id: str) -> None:
-        record = {"image_id": image_id, "status": "pending"}
+    def create(self, image_id: str, owner: str) -> None:
+        record = {"image_id": image_id, "status": "pending", "owner": owner}
         self.client.put_item(
             TableName=self.table_name,
             Item=python_to_dynamo(record),

@@ -10,6 +10,7 @@ from aws_lambda_powertools.event_handler import (
 )
 from aws_lambda_powertools.event_handler.exceptions import NotFoundError
 from aws_lambda_powertools.logging import correlation_paths
+from aws_lambda_powertools.utilities.data_classes import APIGatewayProxyEventV2
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.config import Config
 
@@ -32,11 +33,18 @@ image_record_store = ImageRecordStore(dynamodb_client, table_name)
 distribution_domain_name = os.environ["DISTRIBUTION_DOMAIN_NAME"]
 
 
+def caller(event: APIGatewayProxyEventV2):
+    claims = event.request_context.authorizer.jwt_claim
+    issuer = claims["iss"]
+    subject = claims["sub"]
+    return f"{issuer}|{subject}"
+
+
 @app.post("/upload")
 @tracer.capture_method
 def post_upload(upload_request: UploadRequest) -> Response[UploadResponse]:
     image_id = str(uuid.uuid4())
-    image_record_store.create(image_id=image_id)
+    image_record_store.create(image_id=image_id, owner=caller(app.current_event))
     upload_url = s3_client.generate_presigned_url(
         "put_object",
         Params={
@@ -60,6 +68,8 @@ def get_status(image_id) -> StatusResponse:
     image_record = image_record_store.get(image_id)
     if image_record is None:
         raise NotFoundError(f"No image with id {image_id}")
+    if image_record["owner"] is not caller(app.current_event):
+        raise NotFoundError(f"Owner of image with id {image_id}")
     response = StatusResponse.model_validate(image_record)
     if response.status is Status.COMPLETE:
         response.image_url = (

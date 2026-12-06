@@ -1,5 +1,4 @@
 import io
-import uuid
 
 import boto3
 import pytest
@@ -34,9 +33,8 @@ def image_records(monkeypatch, store):
     return store
 
 
-def test_upload_is_resized_to_webp(s3, store):
-    image_id = str(uuid.uuid4())
-    store.create(image_id)
+def test_upload_is_resized_to_webp(s3, store, new_record):
+    image_id = new_record()
     s3.put_object(
         Bucket=BUCKET,
         Key=upload_key(image_id),
@@ -60,9 +58,8 @@ def test_upload_is_resized_to_webp(s3, store):
     assert image_record["Item"]["status"] == {"S": "complete"}
 
 
-def test_corrupt_upload_is_marked_failed(s3, store):
-    image_id = str(uuid.uuid4())
-    store.create(image_id)
+def test_corrupt_upload_is_marked_failed(s3, store, new_record):
+    image_id = new_record()
     data = make_image()
     s3.put_object(
         Bucket=BUCKET,
@@ -84,9 +81,8 @@ def test_corrupt_upload_is_marked_failed(s3, store):
 
 # Another placeholder since I'm still deciding what to do on these ging of error
 # This one feels permanent, if the file's not there will it ever be there?
-def test_missing_upload_raises_error(s3, store):
-    image_id = str(uuid.uuid4())
-    store.create(image_id)
+def test_missing_upload_raises_error(s3, store, new_record):
+    image_id = new_record()
 
     with pytest.raises(ClientError) as exc:
         process_image(BUCKET, image_id)
@@ -97,15 +93,14 @@ def test_missing_upload_raises_error(s3, store):
 # Only InvalidImageError means "bad image" (marked failed, not retried; see
 # test_corrupt_upload_is_marked_failed). Anything else from conversion must
 # propagate so SQS retries it and it ends in the DLQ.
-def test_conversion_error_propagates(monkeypatch, s3, store):
+def test_conversion_error_propagates(monkeypatch, s3, store, new_record):
     def fake_convert_image_to_webp(_data):
         raise OSError("simulated")
 
     monkeypatch.setattr(
         processor_module, "convert_image_to_webp", fake_convert_image_to_webp
     )
-    image_id = str(uuid.uuid4())
-    store.create(image_id)
+    image_id = new_record()
 
     s3.put_object(
         Bucket=BUCKET,
