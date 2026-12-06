@@ -1,5 +1,8 @@
 import json
+import uuid
 from urllib.parse import parse_qs, urlparse
+
+from identities import TEST_OWNER
 
 from api_handler.handler import handler
 
@@ -43,6 +46,29 @@ def test_status_returns_image_url_when_complete(lambda_context, store, new_recor
         json.loads(response["body"])["image_url"]
         == f"https://test.cloudfront.test/{image_id}"
     )
+
+
+def test_record_with_no_owner_returns_not_found(lambda_context, store):
+    image_id = str(uuid.uuid4())
+    store.client.put_item(
+        TableName=store.table_name,
+        Item={"image_id": {"S": image_id}, "status": {"S": "pending"}},
+    )
+    event = make_http_api_event("GET", f"/status/{image_id}")
+
+    response = handler(event, lambda_context)
+    assert response["statusCode"] == 404
+
+
+def test_upload_saves_caller_as_owner(lambda_context, store):
+    event = make_http_api_event("POST", "/upload", body={"content_type": "image/jpeg"})
+    response = handler(event, lambda_context)
+    response_body = json.loads(response["body"])
+
+    image_record = store.get(response_body["image_id"])
+
+    assert response["statusCode"] == 201
+    assert image_record["owner"] == TEST_OWNER
 
 
 def test_upload_url_is_sigv4_regional(lambda_context, store):
